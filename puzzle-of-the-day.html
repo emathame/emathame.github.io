@@ -13,13 +13,27 @@ function safeError(e){return e?.message||'Something went wrong. Please try again
 <script>
 let puzzle=null;
 async function load(){
- const [p,r]=await Promise.all([db.rpc('get_todays_puzzle'),db.rpc('get_yesterdays_result')]);
+ const [p,r,c]=await Promise.all([
+    db.rpc('get_todays_puzzle'),
+    db.rpc('get_yesterdays_result'),
+    db.rpc('get_yesterdays_entry_count')
+]);
  if(p.error){el('heading').textContent='Unable to load puzzle';el('load-error').textContent=safeError(p.error);}
  else if(!p.data?.length){el('heading').textContent='No puzzle scheduled for today';el('load-error').textContent='Please check back when the daily puzzles begin.';}
  else{puzzle=p.data[0];el('heading').textContent=puzzle.title;el('metadata').textContent=puzzle.puzzle_date+' · '+puzzle.difficulty;el('question').textContent=puzzle.question;el('submit-section').classList.remove('hidden');}
  if(r.error)el('result').textContent='Unable to load result: '+safeError(r.error);
- else if(!r.data?.length)el('result').textContent='Yesterday’s solution has not been published yet.';
- else{let x=r.data[0];let div=el('result');div.replaceChildren();let name=document.createElement('p');name.textContent=x.winner_nickname?'🏆 Winner: '+x.winner_nickname:'No correct entries';let sol=document.createElement('p');sol.textContent='Answer: '+x.solution;let exp=document.createElement('p');exp.textContent=x.explanation;div.append(name,sol,exp);}
+else if(!r.data?.length)
+    el('result').textContent =
+        !c.error && c.data > 0
+        ? 'Results pending — entries awaiting review.'
+        : 'Yesterday’s solution has not been published yet.';
+ else{let x=r.data[0];let div=el('result');div.replaceChildren();let name=document.createElement('p');name.textContent = x.winner_nickname
+    ? '🏆 Winner: ' + x.winner_nickname
+    : c.error
+        ? 'No winner'
+        : c.data === 0
+            ? 'No entries received'
+            : 'No correct entries';let sol=document.createElement('p');sol.textContent='Answer: '+x.solution;let exp=document.createElement('p');exp.textContent=x.explanation;div.append(name,sol,exp);}
 }
 el('answer-form').addEventListener('submit',async e=>{
  e.preventDefault();if(!puzzle)return;
